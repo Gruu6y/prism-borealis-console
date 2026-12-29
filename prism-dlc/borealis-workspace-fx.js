@@ -12,7 +12,6 @@ const OVERLAY_IGN_SEL='#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],#ag-prism-p
 const EXIT_SEL='[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"],.agy-takeover-frame,[data-testid="ask-question-card"],[data-testid="side-question-panel"],[data-testid="inline-permission-card"],[data-testid="computer-confirmation-card"],[data-testid="computer-permissions-card"]';
 const POP_SEL='[data-base-ui-portal],[data-radix-portal],[data-radix-popper-content-wrapper]';
 const GHOST_SEL=`${EXIT_SEL},[data-testid="attached-context-pill"],[data-testid="input-attachment"],[data-ag-attachment-chip="1"]`;
-const MAG_SEL='.ag-br-orb-slot,.agy-scroll-bottom,[data-testid="home-send-button"],.agy-home button[type="submit"]';
 const FLEX_GRP='.v4-masthead-beans,.v4-starter-list';
 const UPD_SEL='[data-testid="app-update-button"],[data-testid="manual-update-button"],[data-testid*="update" i],[aria-label*="update" i],[aria-label*="restart" i],[aria-label*="\u66f4\u65b0"],[aria-label*="\u91cd\u542f"]';
 const ED_FOCUS_SEL='textarea,[contenteditable="true"],input[type="text"],[role="textbox"]';
@@ -526,6 +525,17 @@ return;
 }
 if(aiBeat!=='receding'&&aiBeat!=='typing')applyBeat('idle');
 };
+const isMagNode=(el)=>{
+if(!el||el.nodeType!==1)return false;
+const cl=el.classList;
+if(cl?.contains?.('ag-br-orb-slot')||cl?.contains?.('agy-scroll-bottom'))return true;
+if(ga(el,'data-testid')==='home-send-button')return true;
+return el.tagName==='BUTTON'&&ga(el,'type')==='submit'&&Boolean(clOf(el,'.agy-home'));
+};
+const findMag=(t)=>{
+for(let d=0,c=t;c&&d<5;d+=1,c=c.parentElement)if(isMagNode(c))return c;
+return null;
+};
 const clearMag=()=>{
 if(magRaf){root.cancelAnimationFrame?.(magRaf);magRaf=0;}
 if(magEl?.style){magEl.style.removeProperty('--ag-br-mag-x');magEl.style.removeProperty('--ag-br-mag-y');}
@@ -541,8 +551,9 @@ magEl.style?.setProperty?.('--ag-br-mag-y',`${(dy*3.5).toFixed(2)}px`);
 };
 const onPe=(ev)=>{
 if(dead||isSusp())return;
-const t=typeof ev?.target?.closest==='function'?ev.target:ev?.target?.parentNode;
-const btn=clOf(t,MAG_SEL);
+const t=ev?.target?.nodeType===1?ev.target:ev?.target?.parentNode;
+if(!t||(magEl&&(t===magEl||magEl.contains?.(t))))return;
+const btn=findMag(t);
 if(!btn||btn===magEl||btn.matches?.(':focus-visible')||typeof btn.getBoundingClientRect!=='function')return;
 const r=btn.getBoundingClientRect();
 if(!r||r.width<12||r.height<12)return;
@@ -550,20 +561,24 @@ if(magEl&&magEl!==btn)clearMag();
 magEl=btn;magRect=r;
 };
 const onPm=(ev)=>{
-if(dead||isSusp()){clearMag();return;}
-const t=typeof ev?.target?.closest==='function'?ev.target:ev?.target?.parentNode;
-const btn=clOf(t,MAG_SEL);
-if(!btn||btn.matches?.(':focus-visible')){if(magEl)clearMag();return;}
-if(btn!==magEl||!magRect){
-if(typeof btn.getBoundingClientRect!=='function'){clearMag();return;}
-const r=btn.getBoundingClientRect();
+if(!magEl)return;
+if(dead||isSusp()||isDead(magEl)){clearMag();return;}
+const t=ev?.target?.nodeType===1?ev.target:ev?.target?.parentNode;
+if(!t||(t!==magEl&&!magEl.contains?.(t))||magEl.matches?.(':focus-visible')){clearMag();return;}
+if(!magRect){
+if(typeof magEl.getBoundingClientRect!=='function'){clearMag();return;}
+const r=magEl.getBoundingClientRect();
 if(!r||r.width<12||r.height<12){clearMag();return;}
-if(magEl&&magEl!==btn)clearMag();
-magEl=btn;magRect=r;
+magRect=r;
 }
 magX=ev.clientX;magY=ev.clientY;
 if(typeof root.requestAnimationFrame==='function'){if(!magRaf)magRaf=root.requestAnimationFrame(paintMag);}
 else paintMag();
+};
+const onPl=(ev)=>{
+if(!magEl)return;
+const t=ev?.target;
+if(!t||t===magEl||t===doc||t===doc?.documentElement||t===doc?.body)clearMag();
 };
 const pulseCls=(el,cls,ms)=>{
 if(!el?.classList)return;
@@ -720,7 +735,7 @@ if(rcMap.has(n))spawnExitGhost(n);
 else if(typeof n.querySelectorAll==='function')for(const x of qa(n,GHOST_SEL))if(rcMap.has(x))spawnExitGhost(x);
 }
 };
-const evs=[['focusin',onFi],['focusout',onFo],['input',onInp],['pointerenter',onPe],['pointermove',onPm],['pointerleave',clearMag],['dragenter',onDe],['dragover',onDo],['dragleave',onDl],['drop',clrDrag],['dragend',clrDrag],['pointerdown',onPd],['click',onNav]];
+const evs=[['focusin',onFi],['focusout',onFo],['input',onInp],['pointerenter',onPe],['pointermove',onPm],['pointerleave',onPl],['dragenter',onDe],['dragover',onDo],['dragleave',onDl],['drop',clrDrag],['dragend',clrDrag],['pointerdown',onPd],['click',onNav]];
 const bind=(add)=>{
 const fn=add?'addEventListener':'removeEventListener';
 for(const[e,h]of evs)doc?.[fn]?.(e,h,(e==='pointermove'||e==='pointerenter')?{passive:true,capture:true}:true);

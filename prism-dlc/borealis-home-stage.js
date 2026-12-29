@@ -18,7 +18,7 @@ let appPr='',appPol='',skI=s0||'classic',hasSk=!!s0,oM=om0||V3,inited=F,whipRgb=
 const isLM=()=>oM!==V3;
 if(hE)sa(hE,OM_A,oM);
 let susp=F,eSu=F,vSu=F,vtS=F,vtT=0,pTm=0,pEc=F,pShk=F,red=F,eRd=F,pHid=!!doc?.hidden,dead=F,cFoc=F,compF=F,navOut=F,cRdy=F,wasAct=F,lOrb=null,lConv=F,lSC=0,lDr=0,lHA=0,cch=F,rCalm=0,rPend=0,rCol='',oRdy=F,oHeal=F;
-let gen=0,homeW=0,uReqAt=0,sAt=0,uSig='',sId=0,sSw=0,bgT=0,ro=null,tx=-999,ty=-999,layRaf=0,lPr=F,lSn=F,wR1=0,wR2=0,wR3=0;
+let gen=0,homeW=0,uReqAt=0,sAt=0,uSig='',sId=0,sSw=0,bgT=0,ro=null,tx=-999,ty=-999,layRaf=0,lPr=F,lSn=F,wR1=0,wR2=0,wR3=0,pmR=0,pmE=null,pmY=0,bR1=0,bR2=0;
 const vReq={pile:F,normal:F},tmrs=new Set(),asTmrs=new Set();
 let pBtns=[],sBtns=[],lsns=[],vtL=[];
 const hEl=()=>doc?.documentElement,dSub=()=>elv?.getRestSubtitle?.()||ht.DEFAULT_SUBTITLE,yld=()=>{eth?.yieldActivity?.();elv?.noteActivity?.();},nF=(fn)=>(rAF&&isFn(root.requestAnimationFrame)?rAF(fn):(fn(),0)),cTo=(id)=>id&&root.clearTimeout?.(id),mid=(r)=>({x:r.left+r.width*.5,y:r.top+r.height*.5});
@@ -113,16 +113,16 @@ addAll(ctls,[pGrp,mk('span',B+'group-sep'),sGrp]);
 addAll(bar,[ui.qb,mk('span',B+'ruler-divider'),ui.ob,mk('span',B+'ruler-divider'),ctls]);
 ui.br=bar;rSt();return bar;
 }
-const sWk=()=>{cAF?.(wR1);cAF?.(wR2);cAF?.(wR3);wR1=wR2=wR3=0;};
+const sWk=()=>{cAF?.(wR1);cAF?.(wR2);cAF?.(wR3);cAF?.(bR1);cAF?.(bR2);wR1=wR2=wR3=bR1=bR2=0;};
 function dH(){
-gen+=1;cFoc=compF=navOut=F;ra(hEl(),ACT_A);clrSet(tmrs);sId=sSw=bgT=rPend=0;cAF?.(layRaf);layRaf=0;lPr=lSn=F;sWk();
+gen+=1;cFoc=compF=navOut=F;ra(hEl(),ACT_A);clrSet(tmrs);sId=sSw=bgT=rPend=0;cAF?.(layRaf);layRaf=0;lPr=lSn=F;cAF?.(pmR);pmR=0;pmE=null;sWk();
 for(const[t,ev,fn,o]of lsns)ok(()=>t?.removeEventListener?.(ev,fn,o));lsns=[];ok(()=>ro?.disconnect?.());ro=null;
 sAn();epi?.stop?.();ecl?.stopRaf?.();epop?.close?.();egz?.clearAll?.();elv?.disarm?.();sSp(eth,Y);ht.clearHomeAuxDom?.(ui);
 if(ui.hh)for(const a of ht.HOME_ATTRS||[])ra(ui.hh,a);
 ra(ui.stage,CF);ui.hh=ui.rr=null;
 }
 const fEng=()=>{cPk();for(const x of[eo,ep,ef])dE(x);eo=ep=ef=null;oRdy=oHeal=F;for(const k of['oc','wc','pr']){const c=ui[k];if(c){c.width=c.height=0;c.remove?.();ui[k]=null;}}for(const c of[ui.bg,ui.sg])if(c){c.width=c.height=0;hCv(c);}};
-const sVF=()=>{cPk();if(dead||(!eo&&!ep&&!ef))return;pEc=isEco();pTm=aA(()=>{pTm=0;pEc=F;if(!dead&&(cch||vSu))fEng();},pEc?8000:60000);};
+const sVF=()=>{cPk();if(dead||(!eo&&!ep&&!ef))return;pEc=isEco();pTm=aA(()=>{pTm=0;pEc=F;if(!dead&&(cch||vSu))fEng();},pEc?5000:12000);};
 const pStg=()=>{if(!ui.stage)return;dH();vSu=Y;aSu(F);ui.stage.remove?.();ui.pop?.remove?.();cch=Y;sVF();};
 function unm(){
 dH();cPk();pEc=F;clrSet(asTmrs);cRdy=cch=oRdy=oHeal=pShk=F;appPr=appPol='';
@@ -147,9 +147,10 @@ const fR=(exp)=>{const dup=rPend&&ga(ui.stage,DD)===(exp?'open':'closed');pRS();
 kU();for(const ms of[220,620,1400,2600,4200])af(kU,ms);
 lsn(root,'ag-prism-usage-updated',kU,F);lsn(root,'storage',(ev)=>{if(!ev?.key||String(ev.key).includes('usage'))kU();},F);
 const aL=(ev,fn,op)=>lsn(h0,ev,fn,op),dL=(ev,fn,op)=>lsn(doc,ev,fn,op),boxOf=(ev)=>cl(ev?.target,IB_SEL);
-aL('pointermove',(ev)=>{if(dead||susp)return;epi?.setPointer?.(ev.clientX,ev.clientY);ef?.setPointer?.(ev.clientX,ev.clientY);elv?.onPointerMove?.(ev);if(Math.hypot(ev.clientX-tx,ev.clientY-ty)>6){tx=ev.clientX;ty=ev.clientY;yld();}},PAS);
+const fPm=()=>{pmR=0;const ev=pmE;pmE=null;if(dead||susp||!ev)return;const x=ev.clientX,y=ev.clientY;epi?.setPointer?.(x,y);ef?.setPointer?.(x,y);elv?.onPointerMove?.(ev);const dx=x-tx,dy=y-ty;if(dx*dx+dy*dy>36){tx=x;ty=y;const now=nM();if(now-pmY>250){pmY=now;yld();}}};
+aL('pointermove',(ev)=>{if(dead||susp)return;pmE=ev;if(!pmR)pmR=nF(fPm);},PAS);
 aL('pointerdown',()=>!dead&&!susp&&yld(),PAS);
-aL('pointerleave',()=>{epi?.setPointer?.(null,null);ef?.setPointer?.(null,null);elv?.onPointerLeave?.();},PAS);
+aL('pointerleave',()=>{cAF?.(pmR);pmR=0;pmE=null;epi?.setPointer?.(null,null);ef?.setPointer?.(null,null);elv?.onPointerLeave?.();},PAS);
 elv?.bindHost?.(h0,lsn);
 aL('input',(ev)=>{const b=boxOf(ev);if(dead||!b)return;nD(b);sI();if(susp)return;yld();tBt(.9);eo?.triggerTypingBeat?.();epi?.triggerKey?.(1);egz?.guideComposer?.(b);},Y);
 aL('compositionend',(ev)=>{const b=boxOf(ev);if(!dead&&b){nD(b);sI();if(!susp)egz?.guideComposer?.(b);}},Y);
@@ -207,7 +208,7 @@ const fbPx=(rel)=>`data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAA
 const dId=(g0,ms,fn)=>af(()=>{if(!aG(g0))return;const go=()=>{if(aG(g0))fn();};if(isFn(root.requestIdleCallback))root.requestIdleCallback(go,{timeout:140});else go();},ms);
 const bE=(g0,spec,rec)=>{
 const rF=()=>{if(aG(g0)&&!ef){iFl(cS()||spec,rEx());sL(F,susp);}},rO=()=>{if(aG(g0)&&(rec?orbLost():!eo)){mOb(cS()||spec,rec);wOb(g0);}},rP=()=>{if(aG(g0)&&!ep){iPr(cS()||spec);sL(Y,susp);}};
-if(rec&&!eo&&!ep&&!ef){nF(()=>{rF();rO();nF(rP);});return;}
+if(rec&&!eo&&!ep&&!ef){cAF?.(bR1);cAF?.(bR2);bR2=0;bR1=nF(()=>{bR1=0;rF();rO();bR2=nF(()=>{bR2=0;rP();});});return;}
 if(!ef)af(rF,16);if(rec?orbLost():!eo)dId(g0,rec?40:160,rO);if(!ep)dId(g0,rec?80:240,rP);
 };
 const wE=()=>{
@@ -241,7 +242,7 @@ if(cch&&ui.stage){
 const{g0,spec,ro0,rw}=bH(h0);cch=F;cRdy=Y;
 sa(ui.stage,'data-env',spec.studioId);sa(ui.stage,DD,ro0?'open':'closed');
 h0.insertBefore(ui.stage,h0.firstChild||null);if(ui.pop)h0.appendChild(ui.pop);tAx(h0,rw);
-bHs(h0,g0);vSu=F;aSu(F);bE(g0,spec,Y);
+bHs(h0,g0);vSu=F;aSu(F);if(!isLM()&&!vReq.pile)warmV(0);bE(g0,spec,Y);
 if(eo&&skI&&eo.getSkin?.()!==skI)setSk(skI,1,0,0);
 if(appPr!==eP()||appPol!==st.p){sCl(spec,Y);apS(Y,F);}else{pRd();sWh();sDk(Y);epi?.snapRest?.();}
 ecl?.sync?.(F);egl?.sync?.();sL(Y,susp);
@@ -275,6 +276,7 @@ addAll(ui.stage,[hR,ui.sw,ecl?.el,egl?.el,eis?.el,bBr()].filter(Boolean));
 h0.insertBefore(ui.stage,h0.firstChild||null);h0.appendChild(ui.pop);tAx(h0,rw);
 const popC=mods.createHomeStatsPopoversController;
 if(isFn(popC))epop=ok(()=>popC(doc,{hostEl:ui.pop,getStageCenterX:()=>{const sr=rect(ui.stage);return sr&&sr.width>10?sr.left+sr.width*.5:vw()*.5;},isReducedMotion:isOff,onStateChange:()=>sDk()}))||null;
+if(!isLM()&&!vReq.pile)warmV(0);
 bE(g0,spec,F);
 eth=ht.createIdleTheaterController?.(doc,{isSuspended:sp,isReduced:()=>red||isLite(),isBusy:()=>!!(cFoc||popA()||navOut),spinSculpture:(i)=>ep?.triggerShowcaseSpin?.(i)||null,orbLookAt:(x,y)=>sGz('idle',x,y),orbHappy:()=>eo?.setExpression?.('happy',F),sweepTitle:swp,orbRibbonFlourish:()=>{whip('pet_ribbon',F);whip('eye_sweep',1);}})||null;
 bHs(h0,g0);pRd();epi?.snapRest?.();sDk();
@@ -350,7 +352,7 @@ if(ga(html,ACT_A)!=='1')sa(html,ACT_A,'1');
 pRd();
 const col=gCl();if(col!==rCol){rCol=col;pRS();}
 const r=gRl();if(r!==ui.rr&&ro){if(ui.rr)ro.unobserve?.(ui.rr);ui.rr=r;if(r)ro.observe(r);}
-if(wasV){aSu(F);bE(gen,cS(),Y);if(eo&&skI&&eo.getSkin?.()!==skI)setSk(skI,1,0,0);if(appPr!==eP()||appPol!==st.p)apS(Y,F);else{epi?.snapRest?.();sDk(Y);}ecl?.sync?.(F);}
+if(wasV){aSu(F);if(!isLM()&&!vReq.pile)warmV(0);bE(gen,cS(),Y);if(eo&&skI&&eo.getSkin?.()!==skI)setSk(skI,1,0,0);if(appPr!==eP()||appPol!==st.p)apS(Y,F);else{epi?.snapRest?.();sDk(Y);}ecl?.sync?.(F);}
 rSt();egl?.sync?.();
 if(wasV){tAx(h0,eRW());sL(Y,susp);mBl(fc);}else if(nM()>=rCalm){tAx(h0,eRW());sL();}
 }
@@ -368,11 +370,9 @@ if(!op?.fromEvent&&op?.broadcast!==F)dis(OM_EV,{orbMode:nx});
 if(nx===prev)return oM;
 if(iLv()&&!vSu){mOb(cS(),Y);if(nx===V3){wOb(gen);if(!vReq.pile)warmV(0);}}
 else if(eo){dE(eo);eo=null;oRdy=F;}
-if(nx===V3&&!vReq.pile&&!iLv())aA(()=>warmV(0),450);
 return oM;
 }
-const warmV=(n)=>{if(isLM())return;const b=root[BPR+'AssetBridge'];if(!b?.loadAssetObjectUrl)return n<2&&aA(()=>warmV(n+1),600);for(const f of['velvet_micro_pile_2k.webp','velvet_micro_normal_2k.webp'])ok(()=>Promise.resolve(b.loadAssetObjectUrl(f,'borealis')).catch(()=>!n&&aA(()=>warmV(1),800)));};
-if(!isLM())aA(()=>warmV(0),450);
+const warmV=(n)=>{if(isLM()||!iLv()||vSu)return;const b=root[BPR+'AssetBridge'];if(!b?.loadAssetObjectUrl)return n<2&&aA(()=>warmV(n+1),600);for(const f of['velvet_micro_pile_2k.webp','velvet_micro_normal_2k.webp'])ok(()=>Promise.resolve(b.loadAssetObjectUrl(f,'borealis')).catch(()=>!n&&aA(()=>warmV(1),800)));};
 return{
 syncVisibility,syncStudio,setPreset,setPolarity,setReducedMotion,setSuspended,setOrbMode,
 isHomeVisible:()=>!!(ui.hh&&!vSu),

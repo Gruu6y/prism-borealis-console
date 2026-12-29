@@ -171,7 +171,7 @@ const SEND_SEL = '[data-testid="send-button"],button[type="submit"]', ED_SEL = '
 const VOICE_PILL_SEL = '[data-testid="voice-live-pill"]', VOICE_START_SEL = '[data-testid="voice-start-button"]';
 const HID_ANC_OFF = '[data-ag-offscreen="1"],[hidden],[aria-expanded="false"],[data-ag-prism-theme-pack-owned="1"],[data-testid="borealis-action-orb"]';
 const HID_ANC_AR = '[aria-hidden="true"],[hidden],[aria-expanded="false"],[data-ag-prism-theme-pack-owned="1"],[data-testid="borealis-action-orb"]';
-const isDead = (e) => !e || e.isConnected === false, clOf = (e, s) => e?.closest?.(s), raf = (fn) => root.requestAnimationFrame?.(fn) || 0, ct = (t) => t && root.clearTimeout?.(t);
+const isDead = (e) => !e || e.isConnected === false, isFn = (v) => typeof v === 'function', clOf = (e, s) => e?.closest?.(s), hasRaf = () => isFn(root.requestAnimationFrame), raf = (fn) => root.requestAnimationFrame?.(fn) || 0, caf = (id) => id && root.cancelAnimationFrame?.(id), ct = (t) => t && root.clearTimeout?.(t);
 const chkVis = (el) => typeof el.checkVisibility !== 'function' || el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
 const isNodeVis = (el) => Boolean(!isDead(el) && !el.hidden && !ha(el, 'hidden') && el.style?.display !== 'none' && ga(el, 'aria-hidden') !== 'true' && !clOf(el, HID_ANC_OFF) && chkVis(el));
 const isCancelLive = (el) => Boolean(!isDead(el) && !el.hidden && !ha(el, 'hidden') && el.style?.display !== 'none' && !clOf(el, HID_ANC_AR) && (ga(el, HIDE_ATTR) === '1' || chkVis(el)));
@@ -223,7 +223,13 @@ return ed ? String(ed.value !== undefined ? ed.value : (ed.textContent || '')).t
 function createActionOrbController(ctx) {
 const doc = root.document, insts = new Map(), tms = new Set();
 const FPS_SET = new Set(['60', '120', '180', 'native']);
-let rafId = 0, lastMs = 0, lastDrawMs = 0, drawCount = 0, dead = false, lastRunChk = 0, vtPaused = false;
+let rafId = 0, inRaf = 0, lastMs = 0, lastDrawMs = 0, drawCount = 0, dead = false, lastRunChk = 0, lastBusStr = -1, vtPaused = false;
+const busStream = () => {
+const b = root.__agPrismDomBus || root.__agDomBus;
+if (isFn(b?.isStreaming)) return b.isStreaming() ? 1 : 0;
+const a = ga(doc?.documentElement, 'data-ag-cs-stream-active');
+return a === '1' ? 1 : a === '0' ? 0 : -1;
+};
 const isRedNow = () => {
 const m = ga(doc?.documentElement, 'data-ag-borealis-motion');
 return Boolean(ctx.isReducedMotion?.() || m === 'off' || m === 'reduced');
@@ -270,11 +276,11 @@ wakeS(s); eLp();
 const onMv = (ev) => {
 if (s.st === 'idle' || isRedNow()) { s.tx = s.ty = 0; return; }
 s.mx = ev.clientX; s.my = ev.clientY;
-if (typeof root.requestAnimationFrame === 'function') { if (!s.mRaf) s.mRaf = raf(applyMv); }
+if (hasRaf()) { if (!s.mRaf) s.mRaf = raf(applyMv); }
 else applyMv();
 };
 const onLv = () => {
-if (s.mRaf) { root.cancelAnimationFrame?.(s.mRaf); s.mRaf = 0; }
+if (s.mRaf) { caf(s.mRaf); s.mRaf = 0; }
 s.hov = s.prs = false; s.rc = null; s.tx = s.ty = 0; wakeS(s); sa1(sl, 'data-hovered', 'false'); sa1(sl, 'data-pressed', 'false'); eLp();
 };
 const onDn = () => { if (s.st !== 'idle') { s.prs = true; wakeS(s); sa1(sl, 'data-pressed', 'true'); eLp(); } };
@@ -331,7 +337,7 @@ setSt(s, 'running');
 const evs = [['pointerenter', onEn], ['pointermove', onMv, { passive: true }], ['pointerleave', onLv], ['pointerdown', onDn], ['pointerup', onUp], ['click', onCk]];
 for (let i = 0; i < evs.length; i += 1) btn.addEventListener(evs[i][0], evs[i][1], evs[i][2]);
 s.cleanup = () => {
-if (s.mRaf) { root.cancelAnimationFrame?.(s.mRaf); s.mRaf = 0; }
+if (s.mRaf) { caf(s.mRaf); s.mRaf = 0; }
 if (s.sTm) { ct(s.sTm); tms.delete(s.sTm); s.sTm = 0; }
 for (let i = 0; i < evs.length; i += 1) btn.removeEventListener(evs[i][0], evs[i][1]);
 if (s.nb) ra(s.nb, HIDE_ATTR);
@@ -399,6 +405,7 @@ if (vs && canClick(vs)) { setSt(s, 'voice', null, 'idle'); return; }
 if (s.st !== 'settling') setSt(s, 'idle');
 }
 function syncDom() {
+if (inRaf) { caf(inRaf); inRaf = 0; }
 if (dead || !doc?.querySelectorAll) return;
 const rawBxs = Array.from(qa(doc, COMP_SEL));
 const bxs = rawBxs.filter((b, i) => !rawBxs.some((o, j) => j !== i && b.contains?.(o)));
@@ -420,7 +427,9 @@ s.hv = wh;
 if (s.sl.parentElement !== anc.parentElement) ap(anc.parentElement, s.sl);
 detSt(s, vPh);
 }
-renderOnce(nowMs(), 0); eLp();
+const now = nowMs();
+lastBusStr = busStream(); lastRunChk = now;
+renderOnce(now, 0); eLp();
 }
 function isSettled(s, tgt, now, td) {
 return !(td > 0 && now - s.tAt < td) && !(now - s.pAt >= 0 && now - s.pAt < 360)
@@ -429,18 +438,20 @@ return !(td > 0 && now - s.tAt < td) && !(now - s.pAt >= 0 && now - s.pAt < 360)
 && Math.abs(s.rx - s.tx) <= 0.002 && Math.abs(s.ry - s.ty) <= 0.002;
 }
 function slotMode(s, now, pl) {
-const td = s.tk ? (ORB_TRANSIENT_MS[s.tk] || 0) : 0, tgt = targetFor(s), liveVoice = s.st === 'voice' && s.vp !== 'idle';
+const td = s.tk ? (ORB_TRANSIENT_MS[s.tk] || 0) : 0, tgt = targetFor(s), liveVoice = s.st === 'voice' && s.vp !== 'idle', quiet = pl.subtle || pl.eco;
 const trLive = (td > 0 && now - s.tAt < td) || (now - s.pAt >= 0 && now - s.pAt < 360), hiInt = Boolean(s.hov || s.prs || trLive);
 if (s.st === 'steer' || s.st === 'settling') return 2;
 if (s.st === 'running' || liveVoice) return hiInt ? 2 : 1;
 if (!isSettled(s, tgt, now, td)) return (hiInt || s.st === 'ready') ? 2 : 1;
 if (s.st === 'idle') return 0;
-if (s.st === 'voice') return (s.hov || s.prs) ? (pl.subtle || pl.eco ? 0 : 2) : 0;
+if (s.st === 'voice') return (s.hov || s.prs) ? (quiet ? 0 : 2) : 0;
 if (s.st === 'ready') {
-if (s.hov || s.prs) return pl.subtle || pl.eco ? 0 : 2;
-return (!pl.subtle && !pl.eco && now - s.rAt < 1100) ? 2 : 0;
+if (s.hov || s.prs) return quiet ? 0 : 2;
+if (quiet) return 0;
+const age = now - s.rAt;
+return age < 450 ? 2 : (age < 900 ? 1 : 0);
 }
-if (s.st === 'waiting') return (s.hov || s.prs) ? (pl.subtle || pl.eco ? 0 : 2) : ((pl.subtle || pl.eco) ? 0 : 1);
+if (s.st === 'waiting') return (s.hov || s.prs) ? (quiet ? 0 : 2) : (quiet ? 0 : 1);
 return 0;
 }
 const dprNow = () => Math.min(Number(root.devicePixelRatio) || 1, 2);
@@ -513,8 +524,9 @@ function needsAnim() { return maxSlotMode(nowMs(), readPolicy()) > 0; }
 function tick(now) {
 rafId = 0; if (dead || vtPaused || ctx.isSuspended() || isRedNow()) return;
 const pl = readPolicy();
-if (now - lastRunChk >= 180) {
-lastRunChk = now;
+const bs = busStream(), runGap = bs === 1 ? 1000 : 500;
+if ((bs !== -1 && bs !== lastBusStr) || now - lastRunChk >= runGap) {
+lastBusStr = bs; lastRunChk = now;
 for (const s of insts.values()) if (s.st === 'running' || s.st === 'steer') detSt(s);
 }
 let mode = maxSlotMode(now, pl);
@@ -522,7 +534,7 @@ if (!mode) {
 if (lastDrawMs) for (const s of insts.values()) if (!s.pKey) s.pKey = slotKey(s);
 return;
 }
-const minStep = pl.eco ? 32.5 : (mode >= 2 ? (pl.fps !== '60' ? 7.8 : 15.5) : 28);
+const minStep = pl.eco ? 32.5 : (mode >= 2 ? (pl.fps !== '60' ? 8.2 : 15.5) : 28);
 const elapsed = (lastDrawMs && now >= lastDrawMs) ? (now - lastDrawMs) : minStep;
 if (elapsed >= minStep) {
 const dt = (lastDrawMs && now >= lastDrawMs) ? Math.min(100, Math.max(0, elapsed)) : 16;
@@ -530,11 +542,15 @@ lastDrawMs = now; lastMs = now;
 renderOnce(now, dt, pl);
 mode = maxSlotMode(now, pl);
 }
-if (mode && typeof root.requestAnimationFrame === 'function') rafId = raf(tick);
+if (mode && hasRaf()) rafId = raf(tick);
 }
-function eLp() { if (rafId || !needsAnim() || typeof root.requestAnimationFrame !== 'function') return; lastDrawMs = 0; lastMs = nowMs(); rafId = raf(tick); }
-function pause() { if (rafId) { root.cancelAnimationFrame?.(rafId); rafId = 0; } }
-const onIn = () => syncDom();
+function eLp() { if (rafId || !needsAnim() || !hasRaf()) return; lastDrawMs = 0; lastMs = nowMs(); rafId = raf(tick); }
+function pause() { if (rafId) { caf(rafId); rafId = 0; } }
+const onIn = (ev) => {
+if (dead || (ev?.type === 'input' && isFn(ev.target?.closest) && !clOf(ev.target, COMP_SEL))) return;
+if (hasRaf()) { if (!inRaf) inRaf = raf(() => { inRaf = 0; if (!dead) syncDom(); }); }
+else syncDom();
+};
 const onVk = (ev) => {
 if (dead || ev.isComposing || ev.keyCode === 229 || ev.defaultPrevented) return;
 if (ev.key === 'Escape' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
@@ -571,6 +587,7 @@ return { count: insts.size, states, fluid, drawCount, packCacheSize: packCache.s
 },
 destroy() {
 dead = true; vtPaused = false; pause();
+if (inRaf) { caf(inRaf); inRaf = 0; }
 for (const tid of tms) ct(tid);
 tms.clear();
 for (let i = 0; i < dEvs.length; i += 1) doc?.removeEventListener?.(dEvs[i][0], dEvs[i][1], true);

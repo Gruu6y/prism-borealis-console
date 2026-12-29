@@ -139,19 +139,22 @@ if(!vp||typeof root.IntersectionObserver!=='function')return null;
 cvIoRoot=vp;
 cvIo=new root.IntersectionObserver((entries)=>{
 if(dead||!cvActive)return;
-const settled=nowT()>=cvReadyAt;let s=null,added=0;
-for(let i=0;i<entries.length;i+=1){
-const en=entries[i],el=en?.target;
-if(!el||!cvTracked.has(el))continue;
-const bh=en.boundingClientRect?.height||0,ch=bh>20?setCvH(el,bh):(cvHMap?.get(el)||0);
-if(en.isIntersecting){cvNear.add(el);el.classList?.remove?.(CV_C);}
-else{
-cvNear.delete(el);
-const h=ch>20?ch:(el.offsetHeight>20?setCvH(el,el.offsetHeight):0);
-if(settled&&h>20&&!cvExempt.has(el)&&!cvNavWin.has(el)&&!el.classList?.contains?.(CV_C)){if(!s)s=vpPos(vp);el.classList?.add?.(CV_C);added=1;}
+const settled=nowT()>=cvReadyAt,hUpd=[],rmCv=[],addCv=[];
+for(const en of entries){
+const el=en?.target;if(!el||!cvTracked.has(el))continue;
+let h=en.boundingClientRect?.height||0;
+const fromB=h>20;
+if(fromB)h=Math.round(h);
+else{h=cvHMap?.get(el)||0;if(!en.isIntersecting&&h<=20)h=Math.round(el.offsetHeight||0);}
+if(h>20&&(fromB||cvHMap?.get(el)!==h)){cvHMap?.set(el,h);hUpd.push(el,h);}
+if(en.isIntersecting){cvNear.add(el);rmCv.push(el);}
+else{cvNear.delete(el);if(settled&&h>20&&!cvExempt.has(el)&&!cvNavWin.has(el)&&!el.classList?.contains?.(CV_C))addCv.push(el);}
 }
-}
-if(added&&s?.bot&&Date.now()-uScrAt>160){const nm=Math.max(0,(+vp.scrollHeight||0)-s.c);if(nm!==s.m||Math.abs(nm-(+vp.scrollTop||0))>.5)vp.scrollTop=nm;}
+const s=addCv.length?vpPos(vp):null;
+for(let i=0;i<hUpd.length;i+=2)setCvH(hUpd[i],hUpd[i+1]);
+for(const el of rmCv)el.classList?.remove?.(CV_C);
+for(const el of addCv)el.classList?.add?.(CV_C);
+if(addCv.length&&s?.bot&&Date.now()-uScrAt>160){const nm=Math.max(0,(+vp.scrollHeight||0)-s.c);if(nm!==s.m||Math.abs(nm-(+vp.scrollTop||0))>.5)vp.scrollTop=nm;}
 },{root:vp,rootMargin:'400px 0px'});
 return cvIo;
 }

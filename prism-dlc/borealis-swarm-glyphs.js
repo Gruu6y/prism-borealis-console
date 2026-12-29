@@ -381,8 +381,9 @@ return{activeD:d,trackD};
 }
 function createStepMorphScheduler(){
 const entries=new Map(),wavies=new Map(),sbs=new Map(),elToRef=new Map();
-let rafId=0,lastFrameMs=0,prevStepMs=0,startMs=0,groupCalcsLastFrame=0,boundDoc=null,io=null,attrObs=null,visBound=false;
-const nowMs=()=>(typeof root.performance?.now==='function'?root.performance.now():Date.now());
+let rafId=0,lastFrameMs=0,prevStepMs=0,startMs=0,groupCalcsLastFrame=0,boundDoc=null,io=null,ro=null,attrObs=null,visBound=false,rzBound=false;
+const isFn=(v)=>typeof v==='function';
+const nowMs=()=>(isFn(root.performance?.now)?root.performance.now():Date.now());
 const getDoc=(d)=>d||boundDoc||root.document||null;
 const isHidden=(d)=>Boolean(d&&(d.hidden===true||d.visibilityState==='hidden'));
 const isBlur=(d)=>ga(d?.documentElement,'data-ag-cs-win-blur')==='1';
@@ -392,14 +393,14 @@ const h=d?.documentElement;if(!h)return false;
 const bm=String(ga(h,'data-ag-borealis-motion')||'').toLowerCase(),cm=String(ga(h,'data-ag-cs-motion')||'').toLowerCase(),pm=String(ga(h,'data-ag-cs-perf-mode')||'').toLowerCase();
 if(bm==='off'||bm==='reduced'||cm==='off'||pm==='performance'||pm==='eco')return true;
 if(ga(h,'data-ag-cs-ignore-rm')==='1'||RM_LIVE_RE.test(bm)||RM_LIVE_RE.test(cm))return false;
-try{return Boolean(typeof root.matchMedia==='function'&&root.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch{return false;}
+try{return Boolean(isFn(root.matchMedia)&&root.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch{return false;}
 };
 const isSbHid=(b)=>Boolean(!b||b.isConnected===false||b.hidden||ga(b,'data-visible')==='false'||ga(b,'aria-hidden')==='true'||b.style?.display==='none');
 const sbLive=(r,d)=>Boolean(isStream(d)&&!isBlur(d)&&!isStatic(d)&&!isHidden(d)&&r.visible&&!isSbHid(r.btn)&&!r.hovered&&!r.focused);
-const sbShape64=(name)=>{const ke=root.__agPrismBorealisKitEngine;if(typeof ke?.getStaticShapePathD==='function')try{return ke.getStaticShapePathD(name,64)||FALLBACK_HALO_64;}catch{}return FALLBACK_HALO_64;};
+const sbShape64=(name)=>{const ke=root.__agPrismBorealisKitEngine;if(isFn(ke?.getStaticShapePathD))try{return ke.getStaticShapePathD(name,64)||FALLBACK_HALO_64;}catch{}return FALLBACK_HALO_64;};
 const paintHaloLayer=(ke,el,shapes,beatMs,tMs,rotRate,dx,dy,ph,prev)=>{
 const n=shapes.length,u=tMs/beatMs,idx=((Math.floor(u)%n)+n)%n,f=u-Math.floor(u),p=f*f*f*(f*(f*6-15)+10);
-let pd='';if(typeof ke?.getMorphPathD==='function')try{pd=ke.getMorphPathD(shapes[idx],shapes[(idx+1)%n],p,64);}catch{}
+let pd='';if(isFn(ke?.getMorphPathD))try{pd=ke.getMorphPathD(shapes[idx],shapes[(idx+1)%n],p,64);}catch{}
 pd=pd||sbShape64(shapes[0]);
 if(pd!==prev.d){el.setAttribute('d',pd);prev.d=pd;}
 const rot=(((tMs/1000)*rotRate)%360+360)%360,sc=1+0.032*Math.sin(tMs*0.0021+ph);
@@ -425,8 +426,10 @@ unregisterWavy(id);
 if(typeof cb==='function')try{cb();}catch{}
 };
 const flushExitingWavies=()=>{for(const[id,w]of Array.from(wavies.entries()))if(w.exiting)finishExitWavy(id);};
+const clampW=(v)=>Math.min(300,Math.max(48,Math.round(v||240)));
+const measureW=(rail)=>clampW(rail.clientWidth||rail.getBoundingClientRect?.().width||240);
 const paintWavy=(w,dt)=>{
-const rw=Math.min(300,Math.max(48,Math.round(w.rail.clientWidth||w.rail.getBoundingClientRect?.().width||240)));
+const rw=w.cachedW>0?w.cachedW:(w.cachedW=measureW(w.rail));
 if(w.exiting){
 w.exitMs+=dt;
 const fp=Math.min(1,w.exitMs/WAVY_FLATTEN_MS),rem=1-fp;
@@ -444,19 +447,26 @@ if(g.activeD!==w.lastA){w.active.setAttribute('d',g.activeD);w.lastA=g.activeD;}
 if(w.track&&g.trackD!==w.lastT){w.track.setAttribute('d',g.trackD);w.lastT=g.trackD;}
 };
 const ensureIo=()=>{
-if(io||typeof root.IntersectionObserver!=='function')return io;
-try{io=new root.IntersectionObserver((list)=>{let ch=false;for(let i=0;i<list.length;i+=1){const it=list[i],ref=elToRef.get(it.target);if(!ref)continue;const e=ref.k==='p'?entries.get(ref.id):(ref.k==='w'?wavies.get(ref.id):sbs.get(ref.id));if(!e)continue;const v=Boolean(it.isIntersecting);if(e.visible!==v){e.visible=v;ch=true;}}if(ch)syncLoop();},{rootMargin:'80px 0px',threshold:0});}catch{io=null;}
+if(io||!isFn(root.IntersectionObserver))return io;
+try{io=new root.IntersectionObserver((list)=>{let ch=false;for(const it of list){const ref=elToRef.get(it.target);if(!ref)continue;const e=ref.k==='p'?entries.get(ref.id):(ref.k==='w'?wavies.get(ref.id):sbs.get(ref.id));if(!e)continue;const v=Boolean(it.isIntersecting);if(e.visible!==v){e.visible=v;ch=true;}}if(ch)syncLoop();},{rootMargin:'80px 0px',threshold:0});}catch{io=null;}
 return io;
 };
+const ensureRo=()=>{
+if(ro||!isFn(root.ResizeObserver))return ro;
+try{ro=new root.ResizeObserver((list)=>{for(const it of list){const ref=elToRef.get(it.target);if(!ref||ref.k!=='w')continue;const w=wavies.get(ref.id);if(!w)continue;const mw=it.contentRect?.width;w.cachedW=mw>0?clampW(mw):0;}});}catch{ro=null;}
+return ro;
+};
 const onVis=()=>syncLoop();
+const onRz=()=>{if(!ro)for(const w of wavies.values())w.cachedW=0;};
 const bindDoc=(d)=>{
 if(!d||boundDoc===d)return;unbindDoc();boundDoc=d;
-if(!visBound&&typeof d.addEventListener==='function'){d.addEventListener('visibilitychange',onVis,false);visBound=true;}
-if(!attrObs&&d.documentElement&&typeof root.MutationObserver==='function'){
+if(!visBound&&isFn(d.addEventListener)){d.addEventListener('visibilitychange',onVis,false);visBound=true;}
+if(!rzBound&&isFn(root.addEventListener)){root.addEventListener('resize',onRz,{passive:true});rzBound=true;}
+if(!attrObs&&d.documentElement&&isFn(root.MutationObserver)){
 try{attrObs=new root.MutationObserver(()=>syncLoop());attrObs.observe(d.documentElement,{attributes:true,attributeFilter:['data-ag-cs-win-blur','data-ag-borealis-motion','data-ag-cs-motion','data-ag-cs-perf-mode','data-ag-cs-ignore-rm','data-ag-cs-stream-active']});}catch{attrObs=null;}
 }
 };
-const unbindDoc=()=>{if(visBound&&boundDoc?.removeEventListener)boundDoc.removeEventListener('visibilitychange',onVis,false);visBound=false;try{attrObs?.disconnect?.();}catch{}attrObs=null;boundDoc=null;};
+const unbindDoc=()=>{if(visBound&&boundDoc?.removeEventListener)boundDoc.removeEventListener('visibilitychange',onVis,false);visBound=false;if(rzBound&&isFn(root.removeEventListener))root.removeEventListener('resize',onRz);rzBound=false;try{attrObs?.disconnect?.();}catch{}attrObs=null;boundDoc=null;};
 const hasAny=()=>entries.size>0||wavies.size>0||sbs.size>0;
 const stepFrame=(ts)=>{
 const d=getDoc();
@@ -504,7 +514,7 @@ btn.setAttribute('data-ag-br-sb-halo','0');
 groupCalcsLastFrame=calcs;
 return live>0&&hasAny();
 };
-const tick=(ts)=>{rafId=0;if(stepFrame(ts)&&typeof root.requestAnimationFrame==='function')rafId=root.requestAnimationFrame(tick);else if(!hasAny())startMs=0;};
+const tick=(ts)=>{rafId=0;if(stepFrame(ts)&&isFn(root.requestAnimationFrame))rafId=root.requestAnimationFrame(tick);else if(!hasAny())startMs=0;};
 const syncLoop=()=>{
 const d=getDoc();
 syncSbHalos(d);
@@ -513,7 +523,7 @@ if(isStatic(d)){flushExitingWavies();stopRaf();for(const e of entries.values())p
 if(isBlur(d))flushExitingWavies();
 setWavyAct(!isBlur(d));
 if(countWork(d).total<=0){stopRaf();return;}
-if(!rafId&&typeof root.requestAnimationFrame==='function')rafId=root.requestAnimationFrame(tick);
+if(!rafId&&isFn(root.requestAnimationFrame))rafId=root.requestAnimationFrame(tick);
 };
 function createMorphSvg(doc,group,size=16){
 const d=doc||getDoc(),sz=Number(size)||16,g=ACTION_MORPH_GROUPS[group]?group:'explore',fr=sampleGroupFrame(g,0,24,true);
@@ -546,13 +556,13 @@ const d=doc||railEl.ownerDocument||getDoc();if(d)bindDoc(d);
 const prev=wavies.get(id);
 let rec;
 if(prev){
-if(prev.rail!==railEl){try{io?.unobserve?.(prev.rail);}catch{}elToRef.delete(prev.rail);elToRef.set(railEl,{k:'w',id});try{ensureIo()?.observe?.(railEl);}catch{}}
-prev.rail=railEl;prev.svg=svgEl;prev.active=activeEl;prev.track=trackEl||null;prev.visible=true;prev.exiting=false;prev.exitMs=0;prev.onExitDone=null;
+if(prev.rail!==railEl){try{io?.unobserve?.(prev.rail);ro?.unobserve?.(prev.rail);}catch{}elToRef.delete(prev.rail);elToRef.set(railEl,{k:'w',id});try{ensureIo()?.observe?.(railEl);ensureRo()?.observe?.(railEl);}catch{}}
+prev.rail=railEl;prev.svg=svgEl;prev.active=activeEl;prev.track=trackEl||null;prev.visible=true;prev.exiting=false;prev.exitMs=0;prev.onExitDone=null;prev.cachedW=measureW(railEl);
 const rem=Math.max(0,1-(prev.ampScale||0));prev.enterMs=WAVY_ENTER_MS*(1-Math.cbrt(rem));
 rec=prev;
 }else{
-rec={id,rail:railEl,svg:svgEl,active:activeEl,track:trackEl||null,visible:true,phaseSec:0,enterMs:0,exiting:false,exitMs:0,exitAmp:1,ampScale:0,onExitDone:null,lastW:0,lastA:'',lastT:''};
-wavies.set(id,rec);elToRef.set(railEl,{k:'w',id});try{ensureIo()?.observe?.(railEl);}catch{}
+rec={id,rail:railEl,svg:svgEl,active:activeEl,track:trackEl||null,visible:true,phaseSec:0,enterMs:0,exiting:false,exitMs:0,exitAmp:1,ampScale:0,onExitDone:null,cachedW:measureW(railEl),lastW:0,lastA:'',lastT:''};
+wavies.set(id,rec);elToRef.set(railEl,{k:'w',id});try{ensureIo()?.observe?.(railEl);ensureRo()?.observe?.(railEl);}catch{}
 }
 railEl.removeAttribute?.('data-wavy-phase');
 if(isStatic(d)||isBlur(d))railEl.setAttribute('data-active','false');else{railEl.setAttribute('data-active','true');paintWavy(rec,0);}
@@ -575,13 +585,14 @@ syncLoop();return true;
 }
 function unregisterWavy(id){
 const w=wavies.get(id);if(!w)return false;
-wavies.delete(id);elToRef.delete(w.rail);try{io?.unobserve?.(w.rail);}catch{}
+wavies.delete(id);elToRef.delete(w.rail);try{io?.unobserve?.(w.rail);ro?.unobserve?.(w.rail);}catch{}
 if(!hasAny()){stopRaf();startMs=0;}else syncLoop();return true;
 }
+const bindSb=(b,r,on)=>{const m=on?'addEventListener':'removeEventListener';try{b[m]?.('pointerenter',r.onEnter,false);b[m]?.('pointerleave',r.onLeave,false);b[m]?.('focusin',r.onFocusIn,false);b[m]?.('focusout',r.onFocusOut,false);}catch{}};
 function unregisterScrollBottom(btn){
 const r=sbs.get(btn);if(!r)return false;
 sbs.delete(btn);elToRef.delete(btn);try{io?.unobserve?.(btn);}catch{}
-try{btn.removeEventListener?.('pointerenter',r.onEnter,false);btn.removeEventListener?.('pointerleave',r.onLeave,false);btn.removeEventListener?.('focusin',r.onFocusIn,false);btn.removeEventListener?.('focusout',r.onFocusOut,false);}catch{}
+bindSb(btn,r,false);
 try{r.svg?.remove?.();r.disc?.remove?.();btn.removeAttribute?.('data-ag-br-sb-morph');btn.removeAttribute?.('data-ag-br-sb-halo');}catch{}
 if(!hasAny()){stopRaf();startMs=0;}else syncLoop();return true;
 }
@@ -609,13 +620,13 @@ const r={btn,svg,disc,pathB,pathA,visible:true,hovered:false,focused:false,phase
 r.onEnter=()=>{r.hovered=true;syncLoop();};r.onLeave=()=>{r.hovered=false;syncLoop();};
 r.onFocusIn=()=>{let fv=true;try{fv=btn.matches(':focus-visible');}catch{}r.focused=fv;if(fv)syncLoop();};
 r.onFocusOut=()=>{r.focused=false;syncLoop();};
-try{btn.addEventListener?.('pointerenter',r.onEnter,false);btn.addEventListener?.('pointerleave',r.onLeave,false);btn.addEventListener?.('focusin',r.onFocusIn,false);btn.addEventListener?.('focusout',r.onFocusOut,false);}catch{}
+bindSb(btn,r,true);
 sbs.set(btn,r);elToRef.set(btn,{k:'s',id:btn});try{ensureIo()?.observe?.(btn);}catch{}
 syncLoop();return true;
 }
 function pruneScrollBottoms(validSet){for(const btn of Array.from(sbs.keys()))if(btn.isConnected===false||(validSet&&!validSet.has(btn)))unregisterScrollBottom(btn);}
 function destroy(){
-stopRaf();try{io?.disconnect?.();}catch{}io=null;
+stopRaf();try{io?.disconnect?.();}catch{}io=null;try{ro?.disconnect?.();}catch{}ro=null;
 flushExitingWavies();
 for(const btn of Array.from(sbs.keys()))unregisterScrollBottom(btn);
 entries.clear();wavies.clear();sbs.clear();elToRef.clear();unbindDoc();startMs=0;groupCalcsLastFrame=0;
